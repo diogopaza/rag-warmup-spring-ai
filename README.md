@@ -9,7 +9,7 @@ Projeto curto de aquecimento antes da **Parte 16 (Pipeline RAG)** do
 na prática, com um projeto pequeno: embedding, chunk, vector store, busca por similaridade e
 prompt aumentado.
 
-**Stack:** Spring Boot 3.4 · Java 21 · Spring AI 1.0 · Ollama (LLM local, gratuito) ·
+**Stack:** Spring Boot 4.1 · Java 17 (o Spring AI 2.0 roda em 17; o IntelliJ 2023.1 não suporta 21) · Spring AI 2.0 · Ollama (LLM local, gratuito) ·
 `SimpleVectorStore` (em memória) → **Neon** (Postgres serverless com `pgvector`) ·
 **AWS simulada com LocalStack** (S3, SQS, Secrets Manager) · Docker Compose.
 
@@ -38,7 +38,7 @@ Início: **14/11/2026** (sábado).
 
 | Etapa | Conteúdo | Prazo | Entregue em | Nota | Status |
 |---|---|---|---|---|---|
-| 1 | Setup: Ollama + projeto Spring + config | **16/11/2026** (seg) | | | ⏳ |
+| 1 | Setup: Ollama + projeto Spring + config | **16/11/2026** (seg) | 21/11/2026 | 9,5 | ⚠️ |
 | 2 | Ingestão (ETL): documentos → chunks → embeddings | **18/11/2026** (qua) | | | ⏳ |
 | 3 | Busca + geração (RAG manual) e comparação sem RAG | **21/11/2026** (sáb) | | | ⏳ |
 | 4 | Experimentos: chunk size, topK, threshold | **23/11/2026** (seg) | | | ⏳ |
@@ -66,7 +66,7 @@ Deixar o ambiente pronto: um LLM local rodando e um projeto Spring que consegue 
   ollama pull llama3.2
   ollama pull nomic-embed-text
   ```
-* Criar o projeto Spring Boot neste repositório (start.spring.io: Maven, Java 21, **Spring Web**).
+* Criar o projeto Spring Boot neste repositório (start.spring.io: Maven, Java 17, **Spring Web**).
   Os documentos já estão em `src/main/resources/docs/`; não apague essa pasta ao extrair o projeto.
 * Adicionar o Spring AI ao `pom.xml`:
   ```xml
@@ -75,7 +75,7 @@ Deixar o ambiente pronto: um LLM local rodando e um projeto Spring que consegue 
           <dependency>
               <groupId>org.springframework.ai</groupId>
               <artifactId>spring-ai-bom</artifactId>
-              <version>1.0.0</version>
+              <version>2.0.1</version> <!-- ou a 2.0.x mais recente -->
               <type>pom</type>
               <scope>import</scope>
           </dependency>
@@ -113,6 +113,40 @@ Deixar o ambiente pronto: um LLM local rodando e um projeto Spring que consegue 
 
 1. Por que usamos **dois** modelos diferentes (`llama3.2` e `nomic-embed-text`)? Qual é o papel de cada um?
 2. O que é `temperature` e por que deixamos baixa (0.2) num assistente que responde sobre políticas da empresa?
+
+### ✍️ Respostas
+
+**1.** Usamos dois modelos porque cada um faz um trabalho diferente:
+
+* O **`llama3.2`** (modelo da Meta) é o modelo de **chat**: entende a pergunta em linguagem natural e
+  **gera a resposta** em texto.
+* O **`nomic-embed-text`** é um modelo de **embedding**: ele não conversa. Recebe um texto e devolve
+  um **vetor de números** (768 dimensões) que representa o significado daquele texto.
+
+Num RAG, o trabalho fica dividido assim:
+
+| Peça | Faz o quê |
+|---|---|
+| `nomic-embed-text` | transforma o texto (documentos e pergunta) em vetor |
+| vector store | compara os vetores e devolve os trechos mais próximos da pergunta |
+| `llama3.2` | lê esses trechos junto com a pergunta e escreve a resposta |
+
+Vetores próximos representam textos de significado parecido. Isso permite buscar **por significado**
+e não só por palavra igual, como faziam os buscadores antigos.
+
+**2.** A `temperature` controla o quanto o modelo é previsível ou criativo. Ela ajusta a distribuição de
+probabilidade da próxima palavra: com valor baixo, o modelo quase sempre escolhe as palavras mais
+prováveis, e as respostas ficam diretas e consistentes. Com valor alto, palavras menos prováveis
+ganham chance, e as respostas ficam mais variadas.
+
+Num assistente que responde sobre as políticas da empresa, a temperatura deve ser baixa porque:
+
+* a mesma pergunta precisa ter **sempre a mesma resposta**;
+* a resposta precisa ser **fiel ao texto da política**, sem criatividade; aqui criatividade é defeito.
+
+Cuidado: temperatura baixa **não impede alucinação**. Se o modelo não sabe a resposta, ele pode inventar
+sempre a mesma resposta errada, com confiança. Quem combate a alucinação é dar o contexto certo ao
+modelo (o RAG). A temperatura baixa só garante que ele se mantenha fiel ao texto que recebeu.
 
 ### 🎯 Avaliação (0 a 10)
 
@@ -173,6 +207,32 @@ Montar o RAG **na mão**, sem abstração, para ver cada peça.
   * `Qual o limite de hospedagem por noite?`
   * `Quais dias a engenharia vai ao escritório?`
   * `Qual o salário de um dev pleno?` (a resposta não está nos documentos)
+
+### 📝 Registro: o modelo sem RAG (Ollama direto no terminal, 20–21/11/2026)
+
+Antes de qualquer RAG, as mesmas perguntas foram feitas direto ao `llama3.2` com `ollama run`, para
+comparar depois com o `/com-rag`.
+
+**Teste 1: pergunta aberta**
+
+```
+ollama run llama3.2 "Quantos dias de antecedencia preciso para pediur ferias na Nebulosa Tecnologia?"
+```
+
+> Lamento, mas não consegui encontrar informações sobre a "Nebulosa Tecnologia" ou sobre um evento
+> específico de pediur ferias nessa empresa. É possível que seja um erro de digitação ou que a empresa
+> não seja uma realidade.
+
+**Teste 2: pergunta que força um número**
+
+```
+ollama run llama3.2 "Na Nebulosa Tecnologia, qual a antecedência mínima para pedir férias? Responda apenas com o número de dias."
+```
+
+> Não tenho informações sobre a Nebulosa Tecnologia, pois ela não é uma empresa real conhecida. Se você
+> puder fornecer mais contexto ou informações sobre a empresa, farei o meu melhor para ajudar.
+
+Resposta correta pela política (`ferias.txt`): **45 dias**.
 
 ### ❓ Perguntas
 
@@ -361,7 +421,7 @@ AWS nem gasta dinheiro.
   * cria o bucket `rag-documentos`
   * cria a fila `rag-ingestao-dlq` e a fila `rag-ingestao` com **redrive policy** (`maxReceiveCount` = 3) apontando para a DLQ
   * configura a **notificação do bucket** (`s3:ObjectCreated:*`) para publicar na fila `rag-ingestao`
-* Na aplicação, usar o **Spring Cloud AWS 3.x** (`spring-cloud-aws-starter-s3` e
+* Na aplicação, usar o **Spring Cloud AWS** (versão compatível com Spring Boot 4) (`spring-cloud-aws-starter-s3` e
   `spring-cloud-aws-starter-sqs`, com o BOM `spring-cloud-aws-dependencies`), apontando para o LocalStack:
   ```yaml
   spring:
