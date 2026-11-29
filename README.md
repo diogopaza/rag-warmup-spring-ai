@@ -173,6 +173,54 @@ Transformar os documentos em vetores guardados num vector store: **E**xtract (le
   * adiciona os chunks no `VectorStore`
   * loga quantos chunks cada arquivo gerou
 
+### 📝 Registro: olhando os vetores e testando o tamanho do chunk (29/11/2026)
+
+**Como ver os vetores.** A interface `VectorStore` não devolve embeddings: ela só guarda e busca. Mas o
+`SimpleVectorStore` tem `save(File)`, que grava texto, metadata e vetor de cada chunk em JSON. Trecho
+usado temporariamente logo depois do `vectorStore.accept(documents)`:
+
+```java
+if (vectorStore instanceof SimpleVectorStore simpleVectorStore) {
+    File arquivo = new File("target/vectorstore.json"); // target/: fora do Git e apagado no mvn clean
+    simpleVectorStore.save(arquivo);
+    log.info("[INGESTAO] VectorStore salvo em {}", arquivo.getAbsolutePath());
+}
+```
+
+**O que aparece em cada chunk do JSON:**
+
+| Campo | De onde vem |
+|---|---|
+| `arquivo` | nosso `getCustomMetadata().put(...)` |
+| `source`, `charset` | `TextReader` |
+| `chunk_index`, `total_chunks`, `parent_document_id` | `TokenTextSplitter` (liga o chunk ao documento original) |
+| `embedding` | `EmbeddingModel` (`nomic-embed-text`), chamado dentro do `vectorStore.add/accept` |
+
+O JSON sai fora de ordem porque é um mapa indexado pelo `id`. A ordem certa está em `chunk_index`.
+
+**Experimento: mesmo conteúdo, três tamanhos de chunk**
+
+| `withChunkSize` | Chunks (3 arquivos) | O que aconteceu |
+|---|---|---|
+| 50 | 16 (5 + 5 + 6) | Palavras cortadas no meio (`"enciais com clientes..."`, `"idos em no máximo..."`). Fato quebrado em dois chunks: `"...com antecedência mínima de"` \| `"45 dias. Pedidos..."`. Nenhum dos dois responde sozinho. Chunk inútil: `"à aprovação."` |
+| **200** | **6 (2 por arquivo)** | Corta no ponto final. Equilíbrio. O último chunk de cada arquivo fica curto e perde o contexto: `"Reuniões presenciais com clientes devem ser agendadas na sala "Andrômeda"..."` não diz que é sobre home office |
+| 800 | 3 (1 por arquivo) | Contexto completo, mas um vetor só mistura vários assuntos (o `reembolso.txt` junta nota fiscal, alimentação, hospedagem e app). Funciona aqui porque são só 3 documentos curtos; não escala para documentos grandes (vetor genérico, prompt maior, limite de entrada do modelo de embedding) |
+
+**Por que o chunk de 50 cortou palavras e o de 200 não:** o `TokenTextSplitter` só recua até a última
+pontuação se ela estiver depois de `minChunkSizeChars`, que por padrão é **350 caracteres**. Cinquenta
+tokens dão cerca de 150 a 200 caracteres, então ele nunca acha a pontuação e corta no token. Ajustes
+possíveis: `withMinChunkSizeChars(...)` para respeitar frases em chunks pequenos e
+`withMinChunkLengthToEmbed(...)` para descartar chunks curtos demais. O builder não tem overlap
+configurável.
+
+**Texto parecido gera vetor parecido.** O chunk 0 do `ferias.txt` com 200 tokens (quase o arquivo todo)
+e o chunk único com 800 começam com valores quase iguais: `0.0555, 0.1230, -0.1790` contra
+`0.0555, 0.1205, -0.1833`. Já `"à aprovação."` gera um vetor bem diferente. Um número isolado não
+significa nada para um humano; o que importa é a distância entre os vetores, e é isso que a busca da
+Etapa 3 usa.
+
+**Decisão:** seguimos com **200 tokens**.
+
 ### ❓ Perguntas
 
 3. Em que momento exato o embedding é gerado: no `TextReader`, no `TokenTextSplitter` ou no `vectorStore.add`? Como você confirmou?
