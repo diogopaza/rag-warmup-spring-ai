@@ -27,33 +27,34 @@ prompt aumentado.
 * Você escreve o código; eu aponto requisitos e bugs e dou **nota de 0 a 10** a cada etapa.
 * As perguntas de cada etapa são respondidas **neste README**, abaixo da própria etapa.
 * Toda correção é conferida direto no código antes de ser dada como fechada.
-* **Os prazos são compromisso.** Cada etapa só é marcada como ✅ quando foi entregue e avaliada
-  até a data. Se uma etapa atrasar, o atraso fica registrado na tabela (não se apaga a data original).
+* O ritmo é acompanhado no quadro de estudos (vários projetos tocados ao mesmo tempo, mínimo de 1h
+  por dia). Por isso as etapas daqui **não têm prazo**: a tabela abaixo só registra quando cada uma foi
+  concluída e a nota.
 
 ---
 
-## 📅 PRAZOS
+## 📅 ANDAMENTO
 
 Início: **14/11/2026** (sábado).
 
-| Etapa | Conteúdo | Prazo | Entregue em | Nota | Status |
-|---|---|---|---|---|---|
-| 1 | Setup: Ollama + projeto Spring + config | **16/11/2026** (seg) | 21/11/2026 | 9,5 | ⚠️ |
-| 2 | Ingestão (ETL): documentos → chunks → embeddings | **18/11/2026** (qua) | | | ⏳ |
-| 3 | Busca + geração (RAG manual) e comparação sem RAG | **21/11/2026** (sáb) | | | ⏳ |
-| 4 | Experimentos: chunk size, topK, threshold | **23/11/2026** (seg) | | | ⏳ |
-| 5 | `QuestionAnswerAdvisor` (a abstração do Spring AI) | **25/11/2026** (qua) | | | ⏳ |
-| 6 | Neon: Postgres + `pgvector` na nuvem | **28/11/2026** (sáb) | | | ⏳ |
-| 7 | Neon console: SQL de similaridade, metadata e branching | **01/12/2026** (ter) | | | ⏳ |
-| 8 | AWS com LocalStack: ingestão por eventos S3 → SQS + DLQ | **06/12/2026** (dom) | | | ⏳ |
-| 9 | Secrets Manager + Dockerfile + tudo no Docker Compose | **08/12/2026** (ter) | | | ⏳ |
-| 10 | Fechamento: filtros por metadata, README final | **10/12/2026** (qui) | | | ⏳ |
+| Etapa | Conteúdo | Concluída em | Nota | Status |
+|---|---|---|---|---|
+| 1 | Setup: Ollama + projeto Spring + config | 21/11/2026 | 9,5 | ✅ |
+| 2 | Ingestão (ETL): documentos → chunks → embeddings | 13/12/2026 | 10 | ✅ |
+| 3 | Busca + geração (RAG manual) e comparação sem RAG | | | ⏳ |
+| 4 | Experimentos: chunk size, topK, threshold | | | ⏳ |
+| 5 | `QuestionAnswerAdvisor` (a abstração do Spring AI) | | | ⏳ |
+| 6 | Neon: Postgres + `pgvector` na nuvem | | | ⏳ |
+| 7 | Neon console: SQL de similaridade, metadata e branching | | | ⏳ |
+| 8 | AWS com LocalStack: ingestão por eventos S3 → SQS + DLQ | | | ⏳ |
+| 9 | Secrets Manager + Dockerfile + tudo no Docker Compose | | | ⏳ |
+| 10 | Fechamento: filtros por metadata, README final | | | ⏳ |
 
-Legenda: ⏳ pendente · 🔨 em andamento · ✅ entregue no prazo · ⚠️ entregue com atraso · ❌ não entregue
+Legenda: ⏳ pendente · 🔨 em andamento · ✅ concluída
 
 ---
 
-## 🧩 ETAPA 1 — SETUP · prazo 16/11/2026
+## 🧩 ETAPA 1 — SETUP
 
 ### 🎯 Objetivo
 
@@ -156,7 +157,7 @@ modelo (o RAG). A temperatura baixa só garante que ele se mantenha fiel ao text
 
 ---
 
-## 🧩 ETAPA 2 — INGESTÃO (ETL) · prazo 18/11/2026
+## 🧩 ETAPA 2 — INGESTÃO (ETL)
 
 ### 🎯 Objetivo
 
@@ -317,7 +318,7 @@ deixa menos texto irrelevante para atrapalhar a resposta.
 
 ---
 
-## 🧩 ETAPA 3 — BUSCA + GERAÇÃO (RAG MANUAL) · prazo 21/11/2026
+## 🧩 ETAPA 3 — BUSCA + GERAÇÃO (RAG MANUAL)
 
 ### 🎯 Objetivo
 
@@ -379,7 +380,7 @@ Resposta correta pela política (`ferias.txt`): **45 dias**.
 
 ---
 
-## 🧩 ETAPA 4 — EXPERIMENTOS · prazo 23/11/2026
+## 🧩 ETAPA 4 — EXPERIMENTOS
 
 ### 🎯 Objetivo
 
@@ -406,7 +407,7 @@ Entender os parâmetros que mais mudam a qualidade de um RAG, e o que acontece q
 
 ---
 
-## 🧩 ETAPA 5 — `QuestionAnswerAdvisor` · prazo 25/11/2026
+## 🧩 ETAPA 5 — `QuestionAnswerAdvisor`
 
 ### 🎯 Objetivo
 
@@ -432,7 +433,7 @@ Trocar o RAG manual pela abstração do Spring AI e saber dizer o que ela escond
 
 ---
 
-## 🧩 ETAPA 6 — NEON: VECTOR STORE PERSISTENTE NA NUVEM · prazo 28/11/2026
+## 🧩 ETAPA 6 — NEON: VECTOR STORE PERSISTENTE NA NUVEM
 
 ### 🎯 Objetivo
 
@@ -483,7 +484,7 @@ extensão **`pgvector`**, hospedado no **Neon** (Postgres serverless, com plano 
 
 ---
 
-## 🧩 ETAPA 7 — NEON CONSOLE: OLHANDO O VECTOR STORE POR DENTRO · prazo 01/12/2026
+## 🧩 ETAPA 7 — NEON CONSOLE: OLHANDO O VECTOR STORE POR DENTRO
 
 ### 🎯 Objetivo
 
@@ -518,7 +519,7 @@ a busca que o Spring AI faz por você.
 
 ---
 
-## 🧩 ETAPA 8 — AWS COM LOCALSTACK: INGESTÃO ORIENTADA A EVENTOS (S3 → SQS) · prazo 06/12/2026
+## 🧩 ETAPA 8 — AWS COM LOCALSTACK: INGESTÃO ORIENTADA A EVENTOS (S3 → SQS)
 
 ### 🎯 Objetivo
 
@@ -591,7 +592,7 @@ AWS nem gasta dinheiro.
 
 ---
 
-## 🧩 ETAPA 9 — SECRETS MANAGER + TUDO NO DOCKER COMPOSE · prazo 08/12/2026
+## 🧩 ETAPA 9 — SECRETS MANAGER + TUDO NO DOCKER COMPOSE
 
 ### 🎯 Objetivo
 
@@ -627,7 +628,7 @@ variável de ambiente espalhada; e o ambiente inteiro sobe com **um comando**.
 
 ---
 
-## 🧩 ETAPA 10 — FECHAMENTO · prazo 10/12/2026
+## 🧩 ETAPA 10 — FECHAMENTO
 
 ### 🎯 Objetivo
 
@@ -639,12 +640,12 @@ Fechar o projeto com um recurso que RAG de verdade usa muito, e deixar o README 
   (`filterExpression`, ex.: `arquivo == 'ferias.txt'`).
 * Adicionar um quarto documento seu (inventado, sobre qualquer política da Nebulosa) e provar que
   ele entra no RAG sem mudar código.
-* Atualizar este README: como rodar, arquitetura em um diagrama simples, e a tabela de prazos completa.
+* Atualizar este README: como rodar, arquitetura em um diagrama simples, e a tabela de andamento completa.
 
 ### ❓ Perguntas
 
 30. Num sistema multi-empresa (multi-tenant), como o filtro por metadata impede que a empresa A veja documentos da empresa B? Por que filtrar só no prompt não basta?
-31. Olhando para trás: em quais etapas você cumpriu o prazo e em quais não? O que causou cada atraso?
+31. Olhando para trás: quais etapas levaram mais tempo e por quê? O que você faria diferente?
 
 ### 🎯 Avaliação (0 a 10)
 
