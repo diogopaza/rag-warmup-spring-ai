@@ -15,7 +15,7 @@ public class GlobalExceptionHandler {
     private static final Logger log =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(value= org.springframework.web.client.ResourceAccessException.class)
+    @ExceptionHandler(value= ResourceAccessException.class)
     public ProblemDetail erroLlm(ResourceAccessException ex) {
         log.info("Erro ao acessar o agente de IA");
         log.info(ex.getMessage());

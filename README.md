@@ -227,6 +227,88 @@ Etapa 3 usa.
 4. Quantas dimensões tem o vetor gerado pelo `nomic-embed-text`? Por que esse número importa quando formos para um banco de verdade?
 5. Por que quebrar em chunks em vez de gerar um embedding por documento inteiro?
 
+### ✍️ Respostas
+
+**3.** O embedding é gerado no **`vectorStore.accept(documents)`**, que é o mesmo que o `add`: o
+`VectorStore` é um `Consumer<List<Document>>`, e o `accept` só chama o `add`. Nem o `TextReader` nem o
+`TokenTextSplitter` geram vetor. O reader só lê o texto, e o splitter só quebra o texto em pedaços.
+
+Isso funciona porque o `EmbeddingModel` (o `nomic-embed-text` no Ollama) é **injetado no VectorStore**
+na configuração do bean:
+
+```java
+@Bean
+public VectorStore vectorStore(EmbeddingModel embeddingModel) {
+    return SimpleVectorStore.builder(embeddingModel).build();
+}
+```
+
+Dentro do `accept`, o `SimpleVectorStore` chama esse `EmbeddingModel` para cada chunk, transforma o
+texto em um vetor de números e guarda texto, metadata e vetor juntos.
+
+**Como confirmei:** pela ordem do log de inicialização (chunk 200):
+
+```
+o.s.a.transformer.splitter.TextSplitter  : Splitting up document into 2 chunks.   (x3, sem chamar o Ollama)
+...DocumentosIngestaoService             : [INGESTAO] O arquivo ferias.txt gerou 2 chunks
+o.s.ai.vectorstore.SimpleVectorStore     : Calling EmbeddingModel for document id = ff6db914-...
+o.s.ai.vectorstore.SimpleVectorStore     : Calling EmbeddingModel for document id = c0a7d479-...
+```
+
+* **Quem chama** o modelo é o `SimpleVectorStore`, não o reader nem o splitter.
+* **Quantas vezes:** 6 chamadas, uma por chunk (3 arquivos x 2 chunks). O `document id` é o id do
+  **chunk**: cada chunk é um `Document` próprio. O arquivo original aparece na metadata como
+  `parent_document_id`.
+* **Quando:** as chamadas só aparecem depois da leitura e do split, ou seja, dentro do `accept`.
+* A metadata de um chunk depois do split (`charset`, `chunk_index`, `arquivo`, `parent_document_id`,
+  `source`, `total_chunks`) não tem vetor nenhum. Até ali, o chunk é só texto.
+
+Experimento extra: chamei o `EmbeddingModel` direto para cada chunk. Isso mostra que o mesmo modelo
+injetado no VectorStore transforma o texto em vetor, e o tamanho do `float[]` devolvido é o número de
+dimensões (ver pergunta 4).
+
+**4.** O `nomic-embed-text` gera vetores de **768 dimensões**. Confirmei chamando o `EmbeddingModel`
+direto para um chunk e logando o tamanho do vetor devolvido:
+
+```java
+log.info("O vetor tem {} dimensoes.", embeddingText.length); // -> 768
+```
+
+Esse número importa num banco de verdade por três motivos:
+
+* **A coluna é declarada com o tamanho.** No pgvector (Etapa 6), a coluna é criada como
+  `embedding vector(768)`. O banco não adivinha o tamanho: ele fica fixo na criação da tabela, e
+  gravar um vetor com outro tamanho dá erro (`expected 768 dimensions, not 1024`).
+* **Só dá para comparar vetores do mesmo tamanho, e isso é obrigatório.** A similaridade de cosseno
+  compara posição com posição (a 1ª com a 1ª, a 2ª com a 2ª...). Por isso a **pergunta do usuário
+  precisa ser transformada em vetor pelo mesmo modelo** que gerou os vetores dos documentos. Trocar
+  de modelo de embedding significa **gerar os embeddings de novo para todos os documentos** e alterar
+  a coluna.
+* **Custo.** Cada vetor tem 768 números de 4 bytes, ~3 KB por chunk. Mais dimensões ocupam mais
+  espaço e deixam a busca mais lenta, e o índice HNSW do pgvector tem limite de dimensões (2.000 no
+  tipo `vector`).
+
+**5.** Quebrar em chunks deixa a busca por similaridade mais precisa. Um documento inteiro pode tratar
+de muitos assuntos, e um vetor só para ele fica **genérico**: mistura todos esses assuntos, e a
+comparação com a pergunta perde precisão.
+
+Os testes desta etapa mostraram isso (ver o registro acima):
+
+* **Chunk 800:** cada documento virou **1 chunk só**, então 1 vetor por arquivo misturando todos os
+  temas daquele documento.
+* **Chunk 200:** cada documento virou **2 chunks**, com assuntos mais focados por vetor. Foi o tamanho
+  escolhido.
+* **Chunk 50:** pedaços pequenos demais também são ruins. O texto se quebra e perde o sentido: o
+  fato "antecedência mínima de 45 dias" ficou partido em "antecedência mínima de" | "45 dias", e
+  sobraram pedaços soltos como "à aprovação.".
+
+Ou seja, o tamanho do chunk é um **equilíbrio**: nem o documento inteiro, nem pedaços minúsculos. E o
+tamanho certo depende da realidade de cada caso (contrato, FAQ, manual...).
+
+Outro ponto importante: o que é enviado ao LLM no prompt são **só os chunks relevantes** para a
+pergunta, não o documento inteiro. Isso economiza tokens, cabe no limite de contexto do modelo e
+deixa menos texto irrelevante para atrapalhar a resposta.
+
 ### 🎯 Avaliação (0 a 10)
 
 * Ingestão funcionando e logada
