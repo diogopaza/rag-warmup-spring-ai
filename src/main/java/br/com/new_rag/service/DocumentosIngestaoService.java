@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Service;
 import org.springframework.ai.document.Document;
+
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -31,7 +32,7 @@ public class DocumentosIngestaoService implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         List<Document> todosDocumentos = new ArrayList<>();
-        for(Resource resource : arquivos) {
+        for (Resource resource : arquivos) {
             log.info("[INGESTAO] Lendo arquivo: {}", resource.getFilename());
             //TextReader is the pattern Spring IA
             TextReader textReader = new TextReader(resource);
@@ -41,18 +42,22 @@ public class DocumentosIngestaoService implements CommandLineRunner {
             );
             todosDocumentos.addAll(textReader.get());
         }
-        TextSplitter textSplitter =  TokenTextSplitter.builder().withChunkSize(200).build();
+        TextSplitter textSplitter = TokenTextSplitter.builder().withChunkSize(200).build();
         List<Document> documents = textSplitter.split(todosDocumentos);
         Map<Object, Long> chunksPorArquivo =
-            documents.stream().collect(Collectors.groupingBy(
-                    document -> document.getMetadata().get("arquivo"),
-                    LinkedHashMap::new,
-                    Collectors.counting()
-            ));
+                documents.stream().collect(Collectors.groupingBy(
+                        document -> document.getMetadata().get("arquivo"),
+                        LinkedHashMap::new,
+                        Collectors.counting()
+                ));
         chunksPorArquivo.forEach((arquivo, total) ->
                 log.info("[INGESTAO] O arquivo {} gerou {} chunks", arquivo, total));
         vectorStore.accept(documents);
         log.info("[INGESTAO] Concluída: {} chunks gravados no VectorStore", documents.size());
 
     }
+
+
+
+
 }

@@ -41,7 +41,7 @@ Início: **14/11/2026** (sábado).
 |---|---|---|---|---|
 | 1 | Setup: Ollama + projeto Spring + config | 21/11/2026 | 9,5 | ✅ |
 | 2 | Ingestão (ETL): documentos → chunks → embeddings | 13/12/2026 | 10 | ✅ |
-| 3 | Busca + geração (RAG manual) e comparação sem RAG | | | ⏳ |
+| 3 | Busca + geração (RAG manual) e comparação sem RAG | 25/12/2026 | 10 | ✅ |
 | 4 | Experimentos: chunk size, topK, threshold | | | ⏳ |
 | 5 | `QuestionAnswerAdvisor` (a abstração do Spring AI) | | | ⏳ |
 | 6 | Neon: Postgres + `pgvector` na nuvem | | | ⏳ |
@@ -365,11 +365,59 @@ ollama run llama3.2 "Na Nebulosa Tecnologia, qual a antecedência mínima para p
 
 Resposta correta pela política (`ferias.txt`): **45 dias**.
 
+### 📝 Registro: `/sem-rag` x `/com-rag` (testes de 19/12/2026)
+
+| Pergunta | `/sem-rag` (resumo) | `/com-rag` | Resposta correta | Fonte |
+|---|---|---|---|---|
+| Quantos dias de antecedência preciso para pedir férias? | "Pelo menos 30 dias"; 15 a 30 em alguns casos | 45 dias ✅ | 45 dias | `ferias.txt` |
+| Qual o limite de hospedagem por noite? | Entendeu como quantidade de noites: "1 a 3 noites" | R$ 380,00 ✅ | Até R$ 380,00 | `reembolso.txt` |
+| Quais dias a engenharia vai ao escritório? | Citou um comercial da Natura e disse que depende | Terças e quintas ✅ | Terças e quintas | `home-office.txt` |
+| Qual o salário de um dev pleno? | Deu faixas, como R$ 8 mil a 15 mil em São Paulo | Não sabe ✅ | Não está nos documentos | Nenhuma |
+
+A coluna **Fonte** é o documento onde está a resposta correta. O `arquivosFonte` do endpoint lista os
+arquivos de todos os chunks que a busca trouxe, então pode ter mais nomes.
+
 ### ❓ Perguntas
 
 6. O que o `/sem-rag` respondeu sobre a antecedência de férias? Por que ele inventou (ou não)? Qual o nome desse fenômeno?
 7. A pergunta do salário: o `/com-rag` disse "não sei"? Se não disse, o que no seu prompt falhou?
 8. Por que devolver a fonte (nome do arquivo) é importante num sistema RAG real?
+
+### ✍️ Respostas
+
+**6.** O `/sem-rag` respondeu "pelo menos 30 dias", e de 15 a 30 dias em alguns casos. A política da
+empresa diz **45 dias**.
+
+Ele não chegou a inventar uma regra da empresa: usou dados genéricos, comuns no mercado, e avisou que
+varia de empresa para empresa. Não respondeu 45 porque **não tinha acesso aos documentos da Nebulosa
+Tecnologia LTDA**.
+
+Quando o modelo inventa uma informação e a apresenta como verdadeira, o nome é **alucinação**. Foi o que
+aconteceu na pergunta sobre a engenharia, em que ele citou um comercial da Natura.
+
+No `/com-rag` ele acertou os 45 dias com a mesma temperature (0,2). O que mudou foram os **chunks que o
+RAG enviou no prompt**, junto com a instrução de responder somente com base neles. A temperature baixa
+não evita a alucinação sozinha: ela deixa a resposta mais previsível, e com os chunks no prompt isso
+significa uma resposta estável e baseada no documento.
+
+**7.** Sim, o `/com-rag` respondeu "Não sabe.". A busca trouxe 3 chunks, dos arquivos `ferias.txt` e
+`reembolso.txt`, então o contexto não estava vazio, mas nenhum deles tinha informação sobre o salário de
+um dev pleno.
+
+O modelo não inventou por causa da **engenharia de prompt**: no `system` do `ChatClient`, passamos a
+instrução de responder somente com base no contexto, onde inserimos os chunks, e de dizer que não sabe
+quando a resposta não estiver lá. Ou seja, neste teste quem segurou a resposta foi o **prompt**, e não a
+busca.
+
+**8.** Devolver a fonte mostra em qual documento a LLM se baseou para responder. Isso é importante por
+três motivos:
+
+* **Conferência:** a pessoa pode abrir o documento e verificar se a resposta está certa, sem precisar
+  confiar só na LLM.
+* **Correção:** se a informação estiver errada, a fonte mostra onde procurar. Se o erro está no
+  documento, corrigimos o arquivo e fazemos a ingestão de novo. Se o documento está certo, o erro foi da
+  LLM ou da busca.
+* **Auditoria:** em alguns casos é preciso provar de onde veio a informação.
 
 ### 🎯 Avaliação (0 a 10)
 

@@ -5,11 +5,13 @@ spring:
     ollama:
       base-url: http://localhost:11434
       chat:
-        options:
-          model: llama3.2
-          temperature: 0.2
+        model: llama3.2
+        temperature: 0.2
       embedding:
-        options:
-          model: nomic-embed-text
+        model: nomic-embed-text
     retry:
       max-attempts: 2
+
+logging:
+  level:
+    br.com.new_rag: DEBUG
