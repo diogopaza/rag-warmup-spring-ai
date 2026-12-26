@@ -441,6 +441,73 @@ Entender os parâmetros que mais mudam a qualidade de um RAG, e o que acontece q
 * Adicionar `similarityThreshold` na busca e achar um valor que faça a pergunta do salário não trazer nenhum chunk.
 * Logar o **score** de similaridade de cada chunk retornado.
 
+### 📝 Registro 1: tamanho do chunk (26/12/2026)
+
+As 4 perguntas da Etapa 3 no `/com-rag`, mudando **só** o `withChunkSize`. Fixos: `topK` 3 e threshold 0,5.
+
+| Chunk (tokens) | Total de chunks | Férias | Hospedagem | Engenharia | Salário | Acertos |
+|---|---|---|---|---|---|---|
+| **30** | 25 | 45 dias ✅ | **Não sabe** ❌ | Terças e quintas ✅ | Não sabe ✅ | **3 de 4** |
+| **200** | 6 | Pelo menos 45 dias ✅ | R$ 380,00 ✅ | Terças e quintas 🟡 | Não sabe ✅ | **4 de 4** |
+| **2000** | 3 | Mínimo de 45 dias, pelo sistema Órbita ✅ | R$ 380,00 ✅ | 2 dias presenciais, terças e quintas ✅ | Não sabe ✅ | **4 de 4** |
+
+🟡 = informação certa, frase imprecisa: a LLM disse que a equipe "trabalha" dois dias por semana, mas são dois
+dias **presenciais**.
+
+**Arquivos que a busca trouxe (`arquivosFonte`, na ordem do score):**
+
+| Chunk (tokens) | Férias | Hospedagem | Engenharia | Salário |
+|---|---|---|---|---|
+| **30** | férias | reembolso, férias | home-office, férias | reembolso, férias |
+| **200** | férias, reembolso | reembolso, férias | home-office, reembolso, férias | férias, reembolso |
+| **2000** | férias, home-office, reembolso | reembolso, férias, home-office | home-office, férias, reembolso | férias, reembolso, home-office |
+
+* **30:** errou a hospedagem, mesmo com a busca trazendo o arquivo certo (`reembolso.txt`). Não basta acertar
+  o arquivo: precisa vir o **pedaço** certo. A investigação está no Registro 2.
+* **200:** acertou tudo com 6 chunks.
+* **2000:** cada arquivo virou 1 chunk, então o `topK` 3 mandou **os 3 arquivos inteiros** em todas as perguntas.
+  Funcionou porque são só 3 textos curtos.
+
+### 📝 Registro 2: por que a hospedagem errou com chunk 30? (26/12/2026)
+
+**O problema:** com chunk 30 e `topK` 3, a pergunta `Qual o limite de hospedagem por noite?` respondeu
+"Não sabe.". O documento diz R$ 380,00.
+
+**Como investiguei:** loguei o score e o texto de cada chunk que a busca trouxe. O R$ 380,00 não estava em nenhum
+dos 3, então o erro foi da **busca**, e não da LLM. Para achar onde ele estava, aumentei o `topK`. A sugestão da
+revisão era ir direto para 25 (todos os chunks), mas escolhi **10**: achei que já bastava, e o 10 é um dos
+valores que esta etapa pede para testar. Bastou.
+
+**Os 5 primeiros dos 10 chunks do log:**
+
+| Posição | Score | Trecho do chunk | Ajuda? |
+|---|---|---|---|
+| 1º | 0,694 | "dias úteis após a viagem. [...] Limites diários de" | ❌ |
+| 2º | 0,646 | "[...] direito a 30 dias de férias por ano [...]" | ❌ |
+| 3º | 0,635 | "[...] no máximo 40% de cada equipe [...]" | ❌ |
+| 4º | 0,625 | "[...] antecedência mínima de 45 dias [...]" | ❌ |
+| **5º** | **0,623** | **"[...] Hospedagem é reembolsada até R$ 380,00 por noite. Ac"** | ✅ |
+
+| `topK` (chunk 30) | Resposta |
+|---|---|
+| 3 | Não sabe ❌ |
+| 10 | R$ 380,00 ✅ |
+
+**O que era esperado e o que o log mostrou:**
+
+| Hipótese | O que o log mostrou |
+|---|---|
+| A frase da hospedagem foi cortada, com o valor em outro chunk | ❌ Não. A frase estava **inteira** no 5º chunk |
+| O chunk certo existe, mas ficou fora dos 3 primeiros | ✅ Sim. Ficou em **5º lugar**, e o `topK` 3 não chegou nele |
+
+**Conclusões:**
+
+* `topK` 5 já resolveria esta pergunta. O 10 também resolveu, mas mandou 9 chunks que não ajudam.
+* O threshold não resolveria: o chunk certo (0,623) tem score **menor** que o errado em 1º lugar (0,694).
+  Qualquer nota mínima que tirasse o errado tiraria o certo junto.
+* Os scores dos 10 chunks ficaram muito próximos (0,59 a 0,69). Com pedaços tão pequenos, a busca não separou bem
+  o que ajuda do que não ajuda.
+
 ### ❓ Perguntas
 
 9. O que piora com chunk muito pequeno? E com chunk muito grande?
