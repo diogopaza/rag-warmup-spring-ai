@@ -508,6 +508,35 @@ valores que esta etapa pede para testar. Bastou.
 * Os scores dos 10 chunks ficaram muito próximos (0,59 a 0,69). Com pedaços tão pequenos, a busca não separou bem
   o que ajuda do que não ajuda.
 
+### 📝 Registro 3: topK 1, 3 e 10 (26/12/2026)
+
+As mesmas 4 perguntas no `/com-rag`, mudando **só** o `topK`. Fixos: chunk 200 (6 chunks no total) e threshold 0,5.
+A linha do `topK` 3 é a mesma do chunk 200 no Registro 1.
+
+| topK | Férias | Hospedagem | Engenharia | Salário | Acertos |
+|---|---|---|---|---|---|
+| **1** | Pelo menos 45 dias ✅ | R$ 380,00 ✅ | Vai ao escritório terças e quintas ✅ | Não sabe ✅ | **4 de 4** |
+| **3** | Pelo menos 45 dias ✅ | R$ 380,00 por noite ✅ | "Trabalha" terças e quintas 🟡 | Não sabe ✅ | **4 de 4** |
+| **10** | Mínimo de 45 dias, pelo sistema Órbita ✅ | R$ 380,00 por noite ✅ | 2 dias presenciais, terças e quintas ✅ | Não sabe ✅ | **4 de 4** |
+
+🟡 = informação certa, frase imprecisa.
+
+**Arquivos que a busca trouxe (`arquivosFonte`, na ordem do score):**
+
+| topK | Férias | Hospedagem | Engenharia | Salário |
+|---|---|---|---|---|
+| **1** | férias | reembolso | home-office | férias |
+| **3** | férias, reembolso | reembolso, férias | home-office, reembolso, férias | férias, reembolso |
+| **10** | férias, reembolso, home-office | reembolso, férias, home-office | home-office, reembolso, férias | férias, reembolso, home-office |
+
+**O que os dados mostram:**
+
+* Nas três perguntas que têm resposta, o arquivo certo veio em **1º lugar** com qualquer `topK`.
+* Com `topK` 10, os 3 arquivos vieram em todas as perguntas. Só existem 6 chunks, então vêm no máximo 6.
+* O salário trouxe chunks em todos os testes, mesmo sem nenhum ter a resposta. O threshold 0,5 não barrou.
+* Cada pergunta rodou uma vez por configuração. Diferenças pequenas na frase, como a da engenharia, podem ser
+  variação da LLM.
+
 ### ❓ Perguntas
 
 9. O que piora com chunk muito pequeno? E com chunk muito grande?
