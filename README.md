@@ -537,6 +537,38 @@ A linha do `topK` 3 é a mesma do chunk 200 no Registro 1.
 * Cada pergunta rodou uma vez por configuração. Diferenças pequenas na frase, como a da engenharia, podem ser
   variação da LLM.
 
+### 📝 Registro 4: threshold e scores (26/12/2026)
+
+Objetivo: achar um `similarityThreshold` que faça a pergunta do salário não trazer nenhum chunk, sem perder as
+outras respostas. Fixos: chunk 200 e `topK` 3. Os scores foram coletados com threshold 0,5, para ver todos os
+chunks que vieram.
+
+| Pergunta | Score do chunk certo | Maior score errado | Passa em 0,65? |
+|---|---|---|---|
+| Férias | 0,7053 | 0,6090 | ✅ Sim |
+| Hospedagem | 0,6561 | 0,6218 | ⚠️ Sim, raspando |
+| Engenharia | **0,6032** | 0,5875 | ❌ Não, é cortado |
+| Salário | não existe | **0,6234** | ✅ Zera |
+
+**Resultado por threshold:**
+
+| Threshold | Férias | Hospedagem | Engenharia | Salário |
+|---|---|---|---|---|
+| **0,5** | 45 dias ✅ | R$ 380,00 ✅ | Terças e quintas ✅ | Não sabe ✅, com 3 chunks inúteis |
+| **0,65** | Não rodado (passa pelo score) | Não rodado (passa pelo score) | **Não sabe** ❌, 0 chunks | 0 chunks ✅ |
+
+**O que os dados mostram:**
+
+* O 0,65 cumpre o desafio (salário com 0 chunks), mas quebra a engenharia.
+* **Nenhum threshold resolve as quatro:** o chunk errado do salário (0,6234) pontuou mais que o chunk certo da
+  engenharia (0,6032). Todo valor que zera o salário também corta a engenharia.
+* O "Não sabe" da engenharia é igual ao do salário, mas o motivo é outro: a resposta existe no documento e a busca
+  a cortou. Só o log mostra a diferença.
+* No salário, o chunk que tem a palavra "salário" ficou em **3º lugar** (0,5991). A busca compara o sentido do
+  chunk inteiro, e não a palavra exata.
+* Hipótese para o score baixo da engenharia: o chunk mistura vários assuntos (dias presenciais, auxílio, cadeira,
+  horário), e a frase que responde fica diluída. Não foi testada.
+
 ### ❓ Perguntas
 
 9. O que piora com chunk muito pequeno? E com chunk muito grande?
