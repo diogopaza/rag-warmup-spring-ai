@@ -42,7 +42,7 @@ Início: **14/11/2026** (sábado).
 | 1 | Setup: Ollama + projeto Spring + config | 21/11/2026 | 9,5 | ✅ |
 | 2 | Ingestão (ETL): documentos → chunks → embeddings | 13/12/2026 | 10 | ✅ |
 | 3 | Busca + geração (RAG manual) e comparação sem RAG | 25/12/2026 | 10 | ✅ |
-| 4 | Experimentos: chunk size, topK, threshold | | | ⏳ |
+| 4 | Experimentos: chunk size, topK, threshold | 27/12/2026 | 10 | ✅ |
 | 5 | `QuestionAnswerAdvisor` (a abstração do Spring AI) | | | ⏳ |
 | 6 | Neon: Postgres + `pgvector` na nuvem | | | ⏳ |
 | 7 | Neon console: SQL de similaridade, metadata e branching | | | ⏳ |
@@ -569,11 +569,56 @@ chunks que vieram.
 * Hipótese para o score baixo da engenharia: o chunk mistura vários assuntos (dias presenciais, auxílio, cadeira,
   horário), e a frase que responde fica diluída. Não foi testada.
 
+**Escolha final: 0,60 (27/12/2026)**
+
+O menor score de um chunk certo é o da engenharia (0,6032), então com 0,60 as três respostas passam. Com 0,65 ela
+seria cortada. O salário ainda traz 2 chunks (0,6234 e 0,6073), mas o prompt faz a LLM responder "Não sabe".
+Preferi manter todas as respostas certas a zerar os chunks do salário.
+
+| Pergunta | Resposta com 0,60 | `arquivosFonte` |
+|---|---|---|
+| Férias | 45 dias ✅ | férias |
+| Hospedagem | R$ 380,00 por noite ✅ | reembolso, férias |
+| Engenharia | Terças e quintas ✅ | home-office |
+| Salário | Não sabe ✅ | férias |
+
+* As fontes ficaram mais limpas: com 0,5 a engenharia citava 3 arquivos, e com 0,60 cita só o certo.
+* Cuidado: a engenharia passa por só 0,003. A mesma pergunta com outras palavras pode ser cortada.
+* Melhoria possível: tratar no código o caso "Não sabe" para não devolver `arquivosFonte`.
+
 ### ❓ Perguntas
 
 9. O que piora com chunk muito pequeno? E com chunk muito grande?
 10. `topK` = 1 quebrou alguma resposta? `topK` = 10 piorou alguma? Por quê?
 11. Pare e suba a aplicação de novo. O que acontece com os vetores? Por que isso é um problema em produção?
+
+### ✍️ Respostas
+
+**9.** **Chunk muito pequeno:** perde o contexto, porque pode vir só o pedaço de uma frase. Também aumenta a
+concorrência: são muitos chunks disputando poucas vagas no `topK`. Nos testes com chunk de 30 tokens, a LLM não
+respondeu a pergunta da hospedagem porque o chunk certo ficou em 5º lugar e o `topK` era 3. Precisaria de no
+mínimo `topK` 5. Com chunks maiores, a concorrência diminui.
+
+**Chunk muito grande:** envia textos muito grandes para a LLM, o que impacta a performance e o custo. Também piora
+a busca: o chunk ganha um único score, mas pode trazer vários assuntos, e o vetor fica mais genérico. O chunk da
+engenharia é um exemplo: misturava vários assuntos e fez só 0,6032. Um chunk menor poderia ter mais similaridade.
+
+**10.** **`topK` 1:** não quebrou nenhuma resposta nos testes, porque traz o chunk de maior similaridade e o certo
+estava em 1º lugar. Isso não vai se repetir em todos os casos: com muitos chunks concorrendo, o 1º pode ser o
+errado. Aconteceria na hospedagem com chunk 30, porque só um chunk seria enviado e o certo estava em 5º lugar.
+
+**`topK` 10:** não piorou nenhuma resposta, mas trouxe todos os arquivos como fonte em todas as perguntas, porque
+só existiam 6 chunks. Com 1.000 documentos chegariam até 10 chunks na LLM. Os que não ajudam aumentam o consumo de
+tokens, o processamento e o custo, e podem fazer o modelo alucinar ou dar uma resposta menos verdadeira.
+
+**11.** Quando a aplicação para, os vetores são perdidos, porque o `SimpleVectorStore` guarda tudo na memória.
+Quando ela sobe, todos os documentos são ingeridos novamente no `vectorStore`. Comparei antes e depois: o `id`
+mudou, mas o vetor saiu igual, então é trabalho repetido.
+
+Em produção, toda vez que a aplicação sobe é preciso ler todos os documentos e gerar os chunks e vetores, o que
+deixa a subida lenta. Com um banco de dados isso não seria necessário, porque os vetores já estariam salvos. Mas a
+ingestão não pode rodar em toda subida: como o `id` muda a cada reinício, a tabela ficaria gigante, com registros
+duplicados.
 
 ### 🎯 Avaliação (0 a 10)
 

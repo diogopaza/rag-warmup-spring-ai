@@ -1,5 +1,7 @@
 package br.com.new_rag.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -15,8 +17,10 @@ public class RagService {
 
     private final VectorStore vectorStore;
     private final ChatClient chatClient;
+    private static final Logger log = LoggerFactory.getLogger(RagService.class);
 
-    public RagService(VectorStore vectorStore,  ChatClient.Builder builder) {
+
+    public RagService(VectorStore vectorStore, ChatClient.Builder builder) {
         this.vectorStore = vectorStore;
         this.chatClient = builder.build();
     }
@@ -26,9 +30,14 @@ public class RagService {
         var res = vectorStore.similaritySearch(SearchRequest.builder().
                 query(pergunta)
                 .topK(numeroChuncks)
-                .similarityThreshold(0.5)
+                .similarityThreshold(0.60)
                 .build());
-        res.forEach(document -> chunksSimilares.add(document));
+        log.info("[BUSCA] pergunta={} chunks={}", pergunta, res.size());
+        res.forEach(document -> {
+            log.info("[BUSCA] score={} texto={}",
+                    document.getScore(), document.getText());
+            chunksSimilares.add(document);
+        });
         return chunksSimilares;
     }
 
@@ -48,7 +57,7 @@ public class RagService {
                                 Pergunta: {pergunta}                                      
                                                     
                                 """)
-                        .param("contextos",chunksComoTexto)
+                        .param("contextos", chunksComoTexto)
                         .param("pergunta", pergunta))
                 .call()
                 .content();
